@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+
+    <!--
+        플로팅 버튼:
+        - 기본 텍스트: "촬영" (strings.xml: btn_capture)
+        - 스크린샷 후: "보내기" (strings.xml: btn_send)
+        - 드래그로 위치 이동 가능
+    -->
+    <Button
+        android:id="@+id/floatingButton"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:text="@string/btn_capture"
+        android:textColor="@color/white"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:background="@drawable/circle_button_bg"
+        android:elevation="12dp"
+        android:stateListAnimator="@null" />
+
+</FrameLayout>

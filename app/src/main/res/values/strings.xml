@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">오버레이 스크린샷</string>
+    <string name="btn_capture">촬영</string>
+    <string name="btn_send">보내기</string>
+</resources>

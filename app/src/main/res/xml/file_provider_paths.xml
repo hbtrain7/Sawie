@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    FileProvider 경로 설정
+    OverlayService에서 getExternalFilesDir("Screenshots")에 저장한 파일을
+    문자 앱 등 외부 앱과 공유하기 위해 필요
+-->
+<paths>
+    <external-files-path
+        name="screenshots"
+        path="Screenshots/" />
+</paths>
