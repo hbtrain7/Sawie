@@ -20,7 +20,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -32,7 +31,6 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 
 class OverlayService : Service() {
 
@@ -116,52 +114,18 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 50
-            y = 200
+            gravity = Gravity.BOTTOM or Gravity.END
+            x = 40
+            y = 120
         }
 
         attachDragAndClickListener()
         windowManager.addView(overlayView, windowParams)
     }
 
-    // 버튼에 드래그 + 클릭 동시 처리
     private fun attachDragAndClickListener() {
-        var initX = 0
-        var initY = 0
-        var initTouchX = 0f
-        var initTouchY = 0f
-        var isDragging = false
-
-        floatingButton.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    initX = windowParams.x
-                    initY = windowParams.y
-                    initTouchX = event.rawX
-                    initTouchY = event.rawY
-                    isDragging = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = (event.rawX - initTouchX).toInt()
-                    val dy = (event.rawY - initTouchY).toInt()
-                    if (abs(dx) > 8 || abs(dy) > 8) {
-                        isDragging = true
-                        windowParams.x = initX + dx
-                        windowParams.y = initY + dy
-                        windowManager.updateViewLayout(overlayView, windowParams)
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!isDragging) {
-                        handleButtonClick()
-                    }
-                    true
-                }
-                else -> false
-            }
+        floatingButton.setOnClickListener {
+            handleButtonClick()
         }
     }
 
@@ -194,6 +158,29 @@ class OverlayService : Service() {
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
 
+        // 오버레이를 먼저 숨긴 뒤 프레임이 실제로 도착했을 때 캡처
+        imageReader?.setOnImageAvailableListener({ reader ->
+            val image: Image? = reader.acquireLatestImage()
+            if (image != null) {
+                try {
+                    val bitmap = imageToBitmap(image, width, height)
+                    saveScreenshotToFile(bitmap)
+                    bitmap.recycle()
+                    floatingButton.text = getString(R.string.btn_send)
+                    isScreenshotTaken = true
+                    Toast.makeText(this, "스크린샷 촬영 완료! '보내기'를 눌러 전송하세요.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "스크린샷 저장 실패: ${e.message}", Toast.LENGTH_SHORT).show()
+                } finally {
+                    image.close()
+                }
+            }
+            releaseProjectionResources()
+            overlayView.visibility = View.VISIBLE
+        }, mainHandler)
+
+        overlayView.visibility = View.INVISIBLE
+
         virtualDisplay = mediaProjection?.createVirtualDisplay(
             "OverlayScreenCapture",
             width, height, density,
@@ -201,38 +188,6 @@ class OverlayService : Service() {
             imageReader?.surface,
             null, null
         )
-
-        // 오버레이가 스크린샷에 찍히지 않도록 잠시 숨김
-        overlayView.visibility = View.INVISIBLE
-
-        mainHandler.postDelayed({
-            captureImageFromReader(width, height)
-        }, 350)
-    }
-
-    private fun captureImageFromReader(width: Int, height: Int) {
-        val image: Image? = imageReader?.acquireLatestImage()
-        if (image != null) {
-            try {
-                val bitmap = imageToBitmap(image, width, height)
-                saveScreenshotToFile(bitmap)
-                bitmap.recycle()
-
-                // 촬영 완료 → 버튼을 "보내기"로 전환
-                floatingButton.text = getString(R.string.btn_send)
-                isScreenshotTaken = true
-                Toast.makeText(this, "스크린샷 촬영 완료! '보내기'를 눌러 전송하세요.", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(this, "스크린샷 저장 실패: ${e.message}", Toast.LENGTH_SHORT).show()
-            } finally {
-                image.close()
-            }
-        } else {
-            Toast.makeText(this, "이미지 캡처에 실패했습니다. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
-        }
-
-        releaseProjectionResources()
-        overlayView.visibility = View.VISIBLE
     }
 
     private fun imageToBitmap(image: Image, targetWidth: Int, targetHeight: Int): Bitmap {
